@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free AI Quota Radar</title>
+<style>
+  :root { color-scheme: dark; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; background: #0e1116; color: #e6edf3; }
+  header { padding: 2rem 1.25rem 1rem; max-width: 960px; margin: 0 auto; }
+  h1 { margin: 0 0 .4rem; font-size: 1.8rem; }
+  .sub { color: #9fb0c3; max-width: 70ch; line-height: 1.5; }
+  .specify { max-width: 960px; margin: 0 auto; padding: .5rem 1.25rem .75rem; display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
+  .specify label { font-weight: 600; }
+  .specify input[type="search"] { flex: 1 1 260px; background: #151c27; color: #e6edf3; border: 1px solid #33415c; border-radius: 999px; padding: .5rem 1rem; font-size: 1rem; }
+  .specify input[type="search"]:focus { outline: 2px solid #2f6feb; outline-offset: 1px; }
+  .specify .check { font-weight: 400; color: #9fb0c3; display: flex; gap: .35rem; align-items: center; cursor: pointer; }
+  .count { color: #9fb0c3; font-size: .85rem; }
+  .toolbar { max-width: 960px; margin: 0 auto; padding: .5rem 1.25rem 1rem; display: flex; gap: .5rem; flex-wrap: wrap; }
+  button { background: #1b2432; color: #e6edf3; border: 1px solid #33415c; border-radius: 999px; padding: .4rem .9rem; cursor: pointer; }
+  button.active { background: #2f6feb; border-color: #2f6feb; }
+  main { max-width: 960px; margin: 0 auto; padding: 0 1.25rem 3rem; display: grid; gap: 1rem; }
+  .card { background: #151c27; border: 1px solid #263144; border-radius: 12px; padding: 1rem 1.1rem; }
+  .card h2 { margin: 0 0 .3rem; font-size: 1.1rem; }
+  .meta { font-size: .8rem; color: #9fb0c3; margin-bottom: .5rem; display: flex; gap: .6rem; flex-wrap: wrap; }
+  .badge { border-radius: 999px; padding: .1rem .55rem; font-size: .72rem; border: 1px solid; }
+  .verified { color: #3fb68b; border-color: #3fb68b; }
+  .partial { color: #e3b341; border-color: #e3b341; }
+  .unverified { color: #f47067; border-color: #f47067; }
+  .pending-terms { color: #79b8ff; border-color: #79b8ff; }
+  .retired { color: #8b949e; border-color: #8b949e; text-decoration: line-through; }
+  .offer { line-height: 1.55; }
+  .caveat { color: #e3b341; font-size: .88rem; line-height: 1.45; }
+  .verify { color: #9fb0c3; font-size: .85rem; line-height: 1.45; }
+  .countdown { color: #79b8ff; font-weight: 600; }
+  a { color: #79b8ff; }
+  footer { max-width: 960px; margin: 0 auto; padding: 0 1.25rem 2.5rem; color: #9fb0c3; font-size: .85rem; line-height: 1.5; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Free AI Quota Radar</h1>
+  <p class="sub">Free AI credits and free tiers, each checked against its source page. Every entry shows what it actually gives, what it costs you in fine print, when it expires, and how it was verified. No inflated claims: if we could not confirm an amount, the entry says so.</p>
+</header>
+<div class="specify">
+  <label for="q">Tell the radar what you need</label>
+  <input id="q" type="search" placeholder="e.g. Groq, cloud credits, LLM API, no card" autocomplete="off">
+  <label class="check"><input type="checkbox" id="nocard"> No card only</label>
+  <span id="count" class="count" role="status"></span>
+</div>
+<div class="toolbar" id="filters">
+  <button data-f="all" class="active" aria-pressed="true">All</button>
+  <button data-f="verified" aria-pressed="false">Verified</button>
+  <button data-f="partial" aria-pressed="false">Partial</button>
+  <button data-f="unverified" aria-pressed="false">Unverified</button>
+  <button data-f="pending-terms" aria-pressed="false">Pending terms</button>
+  <button data-f="retired" aria-pressed="false">Retired</button>
+  <button data-f="expiring" aria-pressed="false">Expiring soon</button>
+</div>
+<main id="list"></main>
+<footer>Built for Merry Shipmas (NERDCONF), Dec 12–19 2026. Data re-verified 2026-12-10; limits change without notice — always re-check the source page before building on a number. v2 (Dec 13): added the "tell the radar what you need" search and no-card toggle after tester feedback that the page asked for no input.</footer>
+<script>
+const OFFERS = __DATA__;
+const list = document.getElementById('list');
+function daysLeft(expiry) {
+  if (!expiry) return null;
+  const d = new Date(expiry);
+  if (isNaN(d)) return null;
+  return Math.ceil((d - Date.now()) / 86400000);
+}
+let activeFilter = 'all';
+function matchesQuery(o, q) {
+  if (!q) return true;
+  const hay = (o.name + ' ' + o.category + ' ' + o.status + ' ' + o.offer + ' ' +
+    (o.caveat || '') + ' ' + (o.card_required ? 'card required' : 'no card')).toLowerCase();
+  return q.toLowerCase().split(/\s+/).filter(Boolean).every(t => hay.includes(t));
+}
+function render() {
+  const q = document.getElementById('q').value.trim();
+  const noCardOnly = document.getElementById('nocard').checked;
+  list.innerHTML = '';
+  const shown = OFFERS.filter(o => {
+    if (noCardOnly && o.card_required) return false;
+    if (!matchesQuery(o, q)) return false;
+    if (activeFilter === 'all') return true;
+    if (activeFilter === 'expiring') { const d = daysLeft(o.expiry); return d !== null && d >= 0 && d <= 30; }
+    return o.status === activeFilter;
+  });
+  document.getElementById('count').textContent =
+    'Showing ' + shown.length + ' of ' + OFFERS.length + ' offers';
+  shown.forEach(o => {
+    const d = daysLeft(o.expiry);
+    const el = document.createElement('article');
+    el.className = 'card';
+    el.innerHTML =
+      '<h2>' + o.name + '</h2>' +
+      '<div class="meta"><span class="badge ' + o.status + '">' + o.status + '</span>' +
+      '<span>' + o.category + '</span><span>' + (o.card_required ? 'card required' : 'no card') + '</span>' +
+      '<span>checked ' + o.verified_on + '</span>' +
+      (d !== null ? '<span class="countdown">' + (d >= 0 ? d + ' days left' : 'expired') + '</span>' : '') +
+      '</div>' +
+      '<p class="offer">' + o.offer + '</p>' +
+      (o.expiry_note ? '<p class="verify">Expiry: ' + o.expiry_note + '</p>' : '') +
+      (o.caveat ? '<p class="caveat">Watch out: ' + o.caveat + '</p>' : '') +
+      '<p class="verify">How checked: ' + o.verification +
+      (o.source_url ? ' <a href="' + o.source_url + '" target="_blank" rel="noopener">Source</a>' : '') + '</p>';
+    list.appendChild(el);
+  });
+  if (!list.children.length) {
+    const q = document.getElementById('q').value.trim();
+    list.innerHTML = '<p>No offers match' + (q ? ' "' + q.replace(/</g, '&lt;') + '"' : ' this filter') +
+      ' yet. Try a provider name (Groq, Gemini), a need (cloud credits), or clear the search.</p>';
+  }
+}
+document.getElementById('filters').addEventListener('click', e => {
+  if (e.target.tagName !== 'BUTTON') return;
+  document.querySelectorAll('#filters button').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed','false'); });
+  e.target.classList.add('active');
+  e.target.setAttribute('aria-pressed','true');
+  activeFilter = e.target.dataset.f;
+  render();
+});
+document.getElementById('q').addEventListener('input', render);
+document.getElementById('nocard').addEventListener('change', render);
+render();
+setInterval(render, 60000);
+</script>
+<script defer src="https://app.merryshipmas.com/u.js" data-project="free-ai-quota-radar-460787"></script>
+</body>
+</html>
