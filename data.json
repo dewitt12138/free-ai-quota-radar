@@ -109,10 +109,10 @@
       "id": "clever-cloud-signup",
       "name": "Clever Cloud signup free credits",
       "offer": "Official pricing page states signup includes free credits with no card, but publishes no amount. A first-hand account check on 2026-12-04 read EUR 0.00 in Coupons & credits while the account email was still unverified; official docs say apps/orgs cannot be created before email confirmation, so verification may be the missing step. Third-party claims of ~EUR 20 are unconfirmed.",
-      "source_url": null,
+      "source_url": "https://www.clever.cloud/pricing/",
       "status": "unverified",
-      "verification": "First-hand account check (EUR 0.00, email Not verified) plus official docs/pricing statements. Amount and arrival unconfirmed.",
-      "verified_on": "2026-12-04"
+      "verification": "First-hand account check (EUR 0.00, email Not verified) plus official pricing page re-read 2026-12-13: \"When you sign up you will get free credits to give Clever Cloud a try with no payment card required\" — still no amount published. Amount and arrival unconfirmed.",
+      "verified_on": "2026-12-13"
     },
     {
       "card_required": false,
